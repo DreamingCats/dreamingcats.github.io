@@ -37,6 +37,11 @@ dd{margin:0;overflow-wrap:anywhere;font-weight:500;text-align:right}
 #disclosure{font-size:13px;width:100%;border-top:1px solid #395071;padding-top:15px}
 section p,details{font-size:14px;margin-top:12px}
 summary{cursor:pointer;color:var(--a)}
+.external{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;margin-top:14px}
+.external article{border:1px solid var(--line);border-radius:14px;padding:16px;background:#101a2d}
+.external a{font-weight:600;font-size:16px}
+.external p{margin-top:6px}
+.external small a{font-size:13px}
 @media(max-width:740px){.grid{grid-template-columns:1fr;gap:12px}header,section{padding:18px}header svg{opacity:.1}main{margin-top:16px}nav{margin-bottom:16px}dl div{grid-template-columns:35% minmax(0,1fr)}}
 </style></head>
 <body><main>
@@ -66,6 +71,23 @@ summary{cursor:pointer;color:var(--a)}
 <p>标签来自 IPQuery 的地址库，可能误判或漏报。未标记不代表未使用 VPN，机房出口也可能只是云服务器。</p></section>
 <section><div class="row"><h2>双栈连通性</h2><span class="chip">ipify</span></div>
 <dl id="dual"></dl><p>分别请求仅支持 IPv4 和 IPv6 的地址。耗时包含代理、连接和服务响应时间。请求失败可能由拦截、服务异常或网络配置引起。</p></section>
+<section class="full" aria-labelledby="other-tests">
+<div class="row"><h2 id="other-tests">其他测试</h2><span class="chip">第三方网站 · 新标签页打开</span></div>
+<p>以下测试由第三方独立提供，与本页面无关。本页仅提供跳转链接，不参与检测或评分。</p>
+<div class="external">
+<article>
+<a href="https://checkcc.org/" target="_blank" rel="noopener noreferrer">Claude 网络环境检测 ↗</a>
+<p>检查 Claude 服务连通性、出口 IP 和浏览器环境。风险评分仅供参考，不能代表 Anthropic 的账号判定。</p>
+<small>CheckCC · <a href="https://github.com/yacuo/check-cc" target="_blank" rel="noopener noreferrer">查看源码 ↗</a></small>
+</article>
+<article>
+<a href="https://roughlyhere.com/" target="_blank" rel="noopener noreferrer">光速物理定位测试 ↗</a>
+<p>根据网络往返延迟和光在光纤中的传播速度，在三维地球上估算你的位置范围。无需 GPS 定位或 IP 归属地查询。</p>
+<small>Roughly Here · 网络延迟与海底光缆</small>
+</article>
+</div>
+<p>打开链接后，第三方网站可看到你的出口 IP。本页不会随链接传递检测结果。</p>
+</section>
 <section><div class="row"><h2>浏览器网络信息</h2><span id="online" class="chip"></span></div>
 <dl id="local"></dl><p>浏览器提供的是估算值。“4g”等级表示网络表现，不能确定蜂窝制式、Wi-Fi 或套餐带宽。</p></section>
 <section><div class="row"><h2>浏览器与系统</h2><span class="chip">仅本地</span></div>
