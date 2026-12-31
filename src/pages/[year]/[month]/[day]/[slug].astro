@@ -1,0 +1,25 @@
+---
+import legacy from '../../../../legacy.json'
+
+export function getStaticPaths() {
+  const paths = Object.entries(legacy).map(([id, path]) => [id, path])
+  // The XGP guide was republished under a later date.
+  paths.push(['xbox-game-pass', '/2021/11/03/如何开通和使用XGP/'])
+  return paths.map(([id, path]) => {
+    const [, year, month, day, slug] = decodeURIComponent(path).split('/')
+    return { params: { year, month, day, slug }, props: { id } }
+  })
+}
+const target = '/posts/' + Astro.props.id + '/'
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"/>
+  <title>文章已迁移 · Canary Blog</title>
+  <link rel="canonical" href={new URL(target, Astro.site)}/>
+  <script is:inline define:vars={{target}}>location.replace(target + location.search + location.hash)</script>
+  <noscript><meta http-equiv="refresh" content={'0;url=' + target}/></noscript>
+</head>
+<body><a href={target}>前往文章新地址</a></body>
+</html>

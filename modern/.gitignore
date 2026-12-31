@@ -1,8 +1,0 @@
-dist/
-.astro/
-public/img/
-public/deploy/
-public/ads.txt
-public/robots.txt
-contact.jpg
-check-*.jpg
