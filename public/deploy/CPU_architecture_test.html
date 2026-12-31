@@ -213,15 +213,22 @@
       th { width: 120px; }
       .config-grid { grid-template-columns: 1fr; gap: 8px; }
     }
+    .card, .config-grid > *, .two-col > * { min-width: 0; }
+    table { table-layout: fixed; }
+    th { overflow-wrap: anywhere; }
+    .tool-nav { display:flex; justify-content:space-between; margin-bottom:18px; }
+    .tool-nav a { color:var(--accent); text-decoration:none; }
+    [hidden] { display:none !important; }
   </style>
 </head>
 <body>
   <div class="wrap">
+    <nav class="tool-nav"><a href="/">← Canary Blog</a><a href="./Network_test.html">网络检测 →</a></nav>
     <section class="hero">
       <h1>Windows 安装包架构识别测试页</h1>
       <p class="subtitle">
         本页会优先使用 <code>navigator.userAgentData</code> / UA Client Hints 识别 OS 与 CPU 架构；若浏览器不支持，则降级到传统 UA 推断。
-        你可以先本地打开测试，再把下方下载地址替换成你自己的正式安装包地址。
+        结果反映浏览器报告的平台，无法确定物理 CPU 型号。下载地址为演示占位符，可在下方替换。
       </p>
       <div class="btns">
         <button id="detectBtn">重新检测</button>
@@ -259,7 +266,7 @@
         <div class="footnote" id="recommendNote"></div>
       </div>
 
-      <div class="card span-5">
+      <div class="card span-5" id="manual">
         <div class="label">手动选择</div>
         <div class="btns">
           <a class="btn manual" id="manualX64" href="#">Windows x64</a>
@@ -308,7 +315,7 @@
           </div>
         </div>
         <div class="footnote">
-          你最终上线时，建议策略是：<b>自动识别 + 默认推荐 + 始终保留手动选择</b>。
+          若结果不明确，可在 Windows 的「设置 → 系统 → 系统信息」中核对系统类型。兼容模式和模拟环境可能影响结果。
         </div>
       </div>
 
@@ -370,25 +377,19 @@
           const a = (highEntropy.architecture || '').toLowerCase();
           const b = String(highEntropy.bitness || '');
 
-          if (os === 'Windows') {
-            if (a.includes('arm')) {
-              arch = b === '64' ? 'arm64' : 'arm';
+          const bits = highEntropy.wow64 && os === 'Windows' ? '64' : b;
+          if (a === 'arm' || a === 'x86') {
+            if (bits === '32' || bits === '64') {
+              arch = a === 'arm' ? (bits === '64' ? 'arm64' : 'arm') : (bits === '64' ? 'x64' : 'x86');
               confidence = '高';
-              reason = 'UA Client Hints 直接返回 ARM 架构';
-            } else if (a === 'x86') {
-              arch = b === '64' ? 'x64' : 'x86';
-              confidence = '高';
-              reason = 'UA Client Hints 返回 x86 架构与位数';
-            } else if (a) {
-              arch = `${a}${b ? '/' + b : ''}`;
-              confidence = '中';
-              reason = 'UA Client Hints 返回了非标准映射值';
+              reason = highEntropy.wow64 ? 'WOW64 表示 32 位浏览器运行于 64 位 Windows。' : '浏览器提供了架构及位数。';
             } else {
-              reason = 'UA Client Hints 可用，但未返回 architecture';
+              arch = a + '（位数未知）';
+              reason = '仅报告架构族，缺少位数，无法确定安装包。';
             }
-          } else if (os !== 'unknown') {
-            confidence = '中';
-            reason = '已识别平台，但本页主要针对 Windows 下载分流';
+          } else if (a) {
+            arch = a + (bits ? '/' + bits : '');
+            reason = '未配置此架构的 Windows 安装包。';
           }
         } catch (err) {
           reason = '浏览器拒绝或未返回高熵字段，转为传统 UA 推断';
@@ -399,13 +400,15 @@
         const ua = basic.userAgent;
         const pf = basic.platform;
         if (/Windows/i.test(ua) || /^Win/i.test(pf)) os = 'Windows';
+        else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+        else if (/Android/i.test(ua)) os = 'Android';
+        else if (/CrOS/i.test(ua)) os = 'Chrome OS';
         else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
         else if (/Linux/i.test(ua)) os = 'Linux';
-        else if (/Android/i.test(ua)) os = 'Android';
-        else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
       }
 
       if (arch === 'unknown') {
+        method = 'UA fallback';
         const ua = basic.userAgent;
         if (/ARM64|AArch64/i.test(ua)) {
           arch = 'arm64';
@@ -457,9 +460,9 @@
       }
 
       return {
-        filename: 'myapp-win-x64.exe（默认推荐）',
-        url: state.urls.x64,
-        kind: 'fallback-x64'
+        filename: '请核对系统类型后手动选择',
+        url: '#manual',
+        kind: 'manual'
       };
     }
 
@@ -476,6 +479,8 @@
       const rows = [
         ['navigator.userAgent', result.signals.userAgent || '-'],
         ['navigator.platform', result.signals.platform || '-'],
+        ['逻辑处理器（浏览器可用）', navigator.hardwareConcurrency ?? '-'],
+        ['设备内存（粗略值）', navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '未提供'],
         ['navigator.userAgentData', String(result.signals.userAgentDataSupported)],
         ['uaData.platform', result.signals.uaDataPlatform ?? '-'],
         ['uaData.mobile', result.signals.uaDataMobile ?? '-'],
@@ -511,14 +516,19 @@
       setText('recommendedUrl', result.recommended.url);
 
       const recommendBtn = document.getElementById('downloadRecommendedBtn');
+      const manual = result.recommended.kind === 'manual';
+      recommendBtn.textContent = manual ? '查看手动选项' : '打开推荐下载地址';
+      recommendBtn.rel = 'noopener noreferrer';
+      document.getElementById('copyRecommendedBtn').hidden = manual;
+      if (manual) setText('recommendedUrl', '未自动选择下载地址');
       recommendBtn.href = result.recommended.url;
       recommendBtn.target = result.recommended.url.startsWith('http') ? '_blank' : '_self';
 
       const note = [];
       if (result.os !== 'Windows') {
         note.push('当前浏览器看起来不是 Windows 环境，因此未直接推荐 Windows 安装包。');
-      } else if (result.arch === 'unknown') {
-        note.push('当前浏览器未能精确识别 CPU 架构，暂时默认推荐 x64，同时请保留手动选择。');
+      } else if (manual) {
+        note.push('请在 Windows 系统信息中核对处理器架构和操作系统位数。');
       } else {
         note.push(`已根据浏览器信号推荐 ${result.arch} 安装包。`);
       }
@@ -534,9 +544,21 @@
     }
 
     function applyUrlConfig() {
-      state.urls.x64 = document.getElementById('urlX64').value.trim() || '#';
-      state.urls.x86 = document.getElementById('urlX86').value.trim() || '#';
-      state.urls.arm64 = document.getElementById('urlArm64').value.trim() || '#';
+      const next = {};
+      for (const [kind, id] of Object.entries({x64:'urlX64', x86:'urlX86', arm64:'urlArm64'})) {
+        const field = document.getElementById(id);
+        try {
+          const url = new URL(field.value.trim());
+          if (url.protocol !== 'https:') throw new Error();
+          next[kind] = url.href;
+          field.setCustomValidity('');
+        } catch {
+          field.setCustomValidity('请填写完整的 HTTPS 下载地址');
+          field.reportValidity();
+          return;
+        }
+      }
+      state.urls = next;
       if (state.result) {
         state.result.recommended = pickDownloadUrl(state.result);
         render(state.result);

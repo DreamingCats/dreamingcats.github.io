@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.ipquery.io https://api.ipify.org https://api6.ipify.org; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>网络检测 · Canary Blog</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--text:#eef4ff;--sub:#b0bed8;--line:#293957;--a:#83baff;--green:#5ce2be}
+body{margin:0;background:radial-gradient(ellipse at 75% 0,#142849,transparent 55%),#0a1120;color:var(--text);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;min-height:100vh}
+main{width:min(1080px,92%);margin:26px auto 60px}
+nav,.row,.buttons,header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{margin-bottom:24px}a{color:var(--a);text-decoration:none}a:hover{text-decoration:underline}
+header,section{background:#121e33;border:1px solid var(--line);border-radius:20px;padding:24px;min-width:0}
+header{position:relative;overflow:hidden;background:linear-gradient(115deg,#192e52,#10253c);padding:30px;gap:20px}
+header svg{position:absolute;right:-20px;top:-52px;width:410px;opacity:.19;pointer-events:none}
+header>*:not(svg){position:relative}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,4vw,43px);line-height:1.25;margin:8px 0}h2{font-size:18px}
+p,dt,small{color:var(--sub)}small{font-size:13px}
+.kicker{color:var(--green);letter-spacing:2px;font:600 12px/1.5 Consolas,monospace}
+button{border-radius:11px;padding:11px 17px;font-family:inherit;font-size:15px;font-weight:600;border:1px solid #425a7d;background:#1d3454;color:var(--text);cursor:pointer}
+button.primary{background:var(--green);border-color:transparent;color:#092633}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.6;cursor:wait}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.full{grid-column:1/-1}
+label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
+input{accent-color:var(--green);width:17px;height:17px}
+dl{margin:13px 0 0}
+dl div{display:grid;grid-template-columns:37% minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+dd{margin:0;overflow-wrap:anywhere;font-weight:500;text-align:right}
+.address{font:600 clamp(18px,2vw,24px)/1.4 Consolas,monospace;color:var(--a);overflow-wrap:anywhere;margin-top:14px}
+.chip{font-size:13px;color:var(--a);background:#1b3354;border-radius:7px;padding:3px 9px}
+.ok{color:var(--green)}.warn{color:#ffd28a}
+#summary{margin-top:10px;color:var(--text)}#compare{margin-top:6px}
+#disclosure{font-size:13px;width:100%;border-top:1px solid #395071;padding-top:15px}
+section p,details{font-size:14px;margin-top:12px}
+summary{cursor:pointer;color:var(--a)}
+@media(max-width:740px){.grid{grid-template-columns:1fr;gap:12px}header,section{padding:18px}header svg{opacity:.1}main{margin-top:16px}nav{margin-bottom:16px}dl div{grid-template-columns:35% minmax(0,1fr)}}
+</style></head>
+<body><main>
+<nav><a href="/">← Canary Blog</a><a href="./CPU_architecture_test.html">CPU 架构检测 →</a></nav>
+<header>
+<svg viewBox="0 0 420 300" fill="none" stroke="#74daca" aria-hidden="true">
+<circle cx="210" cy="150" r="124"/><ellipse cx="210" cy="150" rx="64" ry="124"/><ellipse cx="210" cy="150" rx="124" ry="55"/><path d="M86 150H334M210 26V274M105 84Q210 135 315 84M105 216Q210 165 315 216"/>
+<path d="M20 192Q180 -45 382 130" stroke-dasharray="5 5"/><circle cx="144" cy="74" r="6" fill="#74daca"/>
+</svg>
+<div><div class="kicker">CANARY / NETWORK</div><h1>网络出口检测</h1>
+<p>不申请权限，看看网页能读到哪些设备信息，再对照出口 IP、时区与 VPN 标记。</p></div>
+<div class="buttons"><button class="primary" id="run">开始检测</button><button id="clear">清空结果</button></div>
+<p id="disclosure">无需浏览器授权。点击检测后，浏览器将直接访问 IPQuery 和 ipify，两者会看到各自请求的出口 IP。页面不上传本地检测结果，也不写入本地存储。</p>
+</header>
+<div class="grid">
+<section class="full" aria-live="polite">
+<div class="row"><h2 id="status">尚未联网检测</h2><label><input type="checkbox" id="hide">隐藏 IP 和位置</label></div>
+<p id="summary">本地信息已读取。要检查当前浏览器的公网出口，请点击“开始检测”。</p>
+<p id="compare"></p>
+</section>
+<section><div class="row"><h2>时区对照</h2><span class="chip" id="tzStatus">浏览器本地</span></div>
+<dl id="zones"></dl><p>时区名称不同也可能使用同一偏移。时区可手动设置，出口位置也可能有误差，不能单独用来判断 VPN。</p></section>
+<section><div class="row"><h2>公网出口</h2><span class="chip">IPQuery</span></div>
+<div id="ip" class="address">待检测</div><dl id="owner"></dl></section>
+<section><div class="row"><h2>VPN 与代理</h2><span class="chip">出口 IP 标签</span></div>
+<dl id="risk"></dl>
+<p>标签来自 IPQuery 的地址库，可能误判或漏报。未标记不代表未使用 VPN，机房出口也可能只是云服务器。</p></section>
+<section><div class="row"><h2>双栈连通性</h2><span class="chip">ipify</span></div>
+<dl id="dual"></dl><p>分别请求仅支持 IPv4 和 IPv6 的地址。耗时包含代理、连接和服务响应时间。请求失败可能由拦截、服务异常或网络配置引起。</p></section>
+<section><div class="row"><h2>浏览器网络信息</h2><span id="online" class="chip"></span></div>
+<dl id="local"></dl><p>浏览器提供的是估算值。“4g”等级表示网络表现，不能确定蜂窝制式、Wi-Fi 或套餐带宽。</p></section>
+<section><div class="row"><h2>浏览器与系统</h2><span class="chip">仅本地</span></div>
+<dl id="browser"></dl><details><summary>浏览器标识字符串</summary><p style="overflow-wrap:anywhere" id="ua"></p></details></section>
+<section><div class="row"><h2>屏幕与输入设备</h2><span class="chip">仅本地</span></div><dl id="screen"></dl>
+<p>尺寸按 CSS 像素显示。浏览器可能限制、取整或改写设备信息。</p></section>
+<section><h2>本页连接</h2><dl id="page"></dl>
+<details><summary>这些结果能说明什么？</summary>
+<p>切换网络或代理后再次检测，可与本标签页上一次的出口比较。不同网站可能经过不同路由，出口差异只能说明观察结果不同。IPv4 与 IPv6 本身就有不同的地址，不能据此认定发生泄漏。</p>
+<p>页面不读取定位、相机、麦克风、剪贴板或系统代理设置，不探测内网。IP 归属地是网络出口的大致位置。本站连接耗时可能因连接复用或缓存而显示为零，本地预览也不能代表到公网的速度。</p>
+<p>接口说明　<a href="https://ipquery.io/" rel="noreferrer">IPQuery</a> · <a href="https://www.ipify.org/" rel="noreferrer">ipify</a></p>
+</details></section>
+</div></main>
+<script>
+const el = id => document.getElementById(id)
+function rows(id, items) {
+  const parts = Object.entries(items).map(([label,value]) => {
+    const row = document.createElement('div')
+    const dt = document.createElement('dt'), dd = document.createElement('dd')
+    dt.textContent = label
+    dd.textContent = value === undefined || value === null || value === '' ? '未提供' : value
+    row.append(dt,dd)
+    return row
+  })
+  el(id).replaceChildren(...parts)
+}
+const unit = (x,suffix) => Number.isFinite(x) ? x+' '+suffix : undefined
+function offset(zone, date) {
+  if (!zone) return
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB',{timeZone:zone, timeZoneName:'longOffset'}).formatToParts(date)
+    const value = parts.find(x=>x.type==='timeZoneName')?.value
+    return value==='GMT' ? 'UTC+00:00' : value?.replace('GMT','UTC')
+  } catch { return undefined }
+}
+function zones() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const remote=current.profile?.data?.location?.timezone
+  const now=new Date(), year=now.getFullYear()
+  const here=offset(tz,now), there=offset(remote,now)
+  const hidden=el('hide').checked
+  const time=z=>new Intl.DateTimeFormat('zh-CN',{timeZone:z,dateStyle:'short',timeStyle:'medium',hourCycle:'h23'}).format(now)
+  const badge=el('tzStatus')
+  badge.textContent=hidden?'已隐藏':!there?'仅本地':remote===tz?'时区相同':here===there?'同偏移 · 不同名称':'当前偏移不同'
+  badge.className='chip'+(!hidden&&there&&here!==there?' warn':'')
+  rows('zones',hidden?{'时区与时间':'已隐藏'}:{
+    '浏览器时区':tz,'本地时间':time(tz),'当前 UTC 偏移':here,
+    '1 月 / 7 月偏移':[0,6].map(m=>offset(tz,new Date(Date.UTC(year,m,15)))||'未知').join(' / '),
+    '出口时区':remote||'等待出口信息','出口时间':there?time(remote):undefined,'出口 UTC 偏移':there
+  })
+}
+function localInfo(){
+  zones()
+  const yes=v=>typeof v==='boolean'?(v?'是':'否'):undefined
+  const media=query=>matchMedia('('+query+')').matches
+  const hints=navigator.userAgentData
+  rows('browser',{
+    '浏览器品牌':hints?.brands?.map(x=>x.brand+' '+x.version).join(' · '),
+    '平台':hints?.platform||navigator.platform,'移动版浏览器':yes(hints?.mobile),
+    '语言偏好':navigator.languages?.join(' · '),'区域格式':Intl.DateTimeFormat().resolvedOptions().locale,
+    '可用逻辑处理器':navigator.hardwareConcurrency,'内存粗估':unit(navigator.deviceMemory,'GB'),
+    '允许 Cookie':yes(navigator.cookieEnabled),'全局隐私控制':yes(navigator.globalPrivacyControl)
+  })
+  el('ua').textContent=navigator.userAgent
+  rows('screen',{
+    '屏幕尺寸':screen.width+' × '+screen.height,'可用区域':screen.availWidth+' × '+screen.availHeight,
+    '网页视口':innerWidth+' × '+innerHeight,'设备像素比':devicePixelRatio,'色深':unit(screen.colorDepth,'位'),
+    '屏幕方向':screen.orientation?.type,'触控点上限':navigator.maxTouchPoints,
+    '主要指针':media('pointer: fine')?'精细':media('pointer: coarse')?'粗略':'无',
+    '支持悬停':yes(media('any-hover: hover')),'偏好深色':yes(media('prefers-color-scheme: dark')),
+    '减少动态效果':yes(media('prefers-reduced-motion: reduce'))
+  })
+  const c=navigator.connection || navigator.mozConnection || navigator.webkitConnection
+  const nav=performance.getEntriesByType('navigation')[0]
+  el('online').textContent=navigator.onLine?'浏览器在线':'浏览器离线'
+  rows('local',{'连接类型':c?.type,'有效网络等级':c?.effectiveType,'估计下行速度':unit(c?.downlink,'Mbps'),
+    '估计往返时间':unit(c?.rtt,'ms'),'节省流量':typeof c?.saveData==='boolean'?(c.saveData?'开启':'关闭'):undefined,
+    '浏览器语言':navigator.language})
+  const duration=(a,b)=>a>0 && b>a ? (b-a).toFixed(1)+' ms' : '未单独计时'
+  rows('page',{'访问协议':nav?.nextHopProtocol||location.protocol,'安全上下文':isSecureContext?'是':'否',
+    '域名解析':duration(nav?.domainLookupStart,nav?.domainLookupEnd),'建立连接':duration(nav?.connectStart,nav?.connectEnd),
+    'TLS 握手':duration(nav?.secureConnectionStart,nav?.connectEnd),'请求至首字节':duration(nav?.requestStart,nav?.responseStart)})
+}
+const services={
+  profile:'https://api.ipquery.io/?format=json',
+  v4:'https://api.ipify.org?format=json',
+  v6:'https://api6.ipify.org?format=json'
+}
+let current={},previous={},runId=0,busy=false
+const controllers=new Set()
+function show(){
+  const hidden=el('hide').checked, mask=x=>hidden&&x?'已隐藏':x
+  const {profile,v4,v6}=current, data=profile?.data
+  const loc=data?.location, isp=data?.isp, risk=data?.risk
+  const pending=busy?'检测中…':'待检测'
+  const address=r=>r?.data ? mask(r.data.ip) : r?.error || pending
+  const flag=x=>typeof x==='boolean'?(x?'已标记':'未标记'):data?'未知':profile?.error||pending
+  el('ip').textContent=address(profile)
+  rows('owner',{'出口所在地':mask([loc?.country,loc?.state,loc?.city].filter(Boolean).join(' · ')),
+    '国家或地区代码':mask(loc?.country_code),'邮政编码':mask(loc?.zipcode),
+    '出口坐标（估算）':mask(loc?.latitude!=null&&loc?.longitude!=null?[loc.latitude,loc.longitude].join(', '):undefined),
+    '网络服务商':mask(isp?.isp),'所属组织':mask(isp?.org),'自治系统编号':mask(isp?.asn),
+    '请求耗时':unit(profile?.ms,'ms')})
+  rows('risk',{'VPN':flag(risk?.is_vpn),'代理服务器':flag(risk?.is_proxy),'Tor 出口':flag(risk?.is_tor),
+    '数据中心':flag(risk?.is_datacenter),'移动网络':flag(risk?.is_mobile)})
+  rows('dual',{'IPv4 出口':address(v4),'IPv4 耗时':unit(v4?.ms,'ms'),'IPv6 出口':address(v6),'IPv6 耗时':unit(v6?.ms,'ms')})
+  const success=Object.values(current).filter(r=>r.data).length
+  el('status').textContent=busy?'正在检测…':!current.time?'尚未联网检测':current.time+' · '+success+'/3 个请求成功'
+  const summary=[]
+  if(data){
+    const marks=['is_vpn','is_proxy','is_tor'].map((k,i)=>risk?.[k]?['VPN','代理','Tor'][i]:null).filter(Boolean)
+    summary.push(marks.length?'IPQuery 将该出口标记为 '+marks.join('、')+'。':
+      [risk?.is_vpn,risk?.is_proxy,risk?.is_tor].every(x=>x===false)?'地址库未标记 VPN、代理或 Tor，实际连接方式仍需自行核对。':'地址库未提供完整的连接标签。')
+    const other=data.ip.includes(':')?v6:v4
+    if(other?.data)summary.push(other.data.ip===data.ip?'两家服务观察到的同协议出口一致。':'两家服务观察到的同协议地址不同，可能存在分流或出口轮换。')
+  }else if(profile?.error)summary.push('IPQuery 请求失败，暂时无法判断出口归属和 VPN 标签。')
+  el('summary').textContent=summary.join(' ') || (busy?'正在分别连接三个检测地址。':'本地信息已读取。要检查当前浏览器的公网出口，请点击“开始检测”。')
+  const comparison=[]
+  for(const [key,label] of Object.entries({profile:'IPQuery',v4:'IPv4',v6:'IPv6'})){
+    const a=previous[key]?.data?.ip,b=current[key]?.data?.ip
+    if(a&&b)comparison.push(label+(a===b?' 未变':' 已变化'))
+  }
+  el('compare').textContent=comparison.length?'与上次相比　'+comparison.join(' · '):''
+  localInfo()
+}
+async function probe(key,url,id){
+  const controller=new AbortController()
+  controllers.add(controller)
+  const timer=setTimeout(()=>controller.abort(),15000)
+  const start=performance.now()
+  try{
+    const res=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal})
+    if(!res.ok)throw new Error('HTTP '+res.status)
+    const data=await res.json()
+    if(typeof data.ip!=='string'||!data.ip.trim())throw new Error()
+    const addr=new URL('https://'+(data.ip.includes(':')?'['+data.ip+']':data.ip)+'/').hostname
+    const ip=addr.replace(/^\[|\]$/g,'')
+    if(!/^[\da-f:.]+$/i.test(data.ip)||(!ip.includes(':')&&!/^\d+\.\d+\.\d+\.\d+$/.test(ip))||
+       (key==='v6'&&!ip.includes(':'))||(key==='v4'&&ip.includes(':')))throw new Error()
+    if(runId===id)current[key]={data:{...data,ip},ms:Math.round(performance.now()-start)}
+  }catch(e){
+    if(runId===id)current[key]={error:controller.signal.aborted?'超时':/^HTTP \d+$/.test(e.message)?e.message:'请求失败或响应无效'}
+  }finally{
+    clearTimeout(timer);controllers.delete(controller)
+    if(runId===id)show()
+  }
+}
+el('run').onclick=async()=>{
+  const id=++runId
+  previous=current;current={};busy=true;el('run').disabled=true;show()
+  await Promise.all(Object.entries(services).map(([key,url])=>probe(key,url,id)))
+  if(runId!==id)return
+  busy=false;current.time=new Date().toLocaleTimeString();el('run').disabled=false;el('run').textContent='重新检测';show()
+}
+el('clear').onclick=()=>{
+  runId++
+  for(const controller of controllers)controller.abort()
+  current={};previous={};busy=false;el('run').disabled=false;el('run').textContent='开始检测';show()
+}
+el('hide').onchange=show
+for(const event of ['online','offline','load','resize'])addEventListener(event,localInfo)
+setInterval(()=>{if(!document.hidden)zones()},1000)
+navigator.connection?.addEventListener('change',localInfo)
+show()
+</script>
+</body></html>
