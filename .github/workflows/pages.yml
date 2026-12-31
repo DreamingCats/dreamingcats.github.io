@@ -17,9 +17,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: modern
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:
@@ -30,14 +27,14 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: modern/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run build
       - name: Upload static site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
         with:
-          path: modern/dist
+          path: dist
 
   deploy:
     needs: build
@@ -53,3 +50,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
