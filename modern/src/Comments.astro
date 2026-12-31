@@ -1,0 +1,22 @@
+---
+const {url,title}=Astro.props
+---
+<section class="paper comments"><h2>评论</h2>
+<div id="disqus_thread" data-id={url} data-title={title}><button>加载 Disqus 评论</button></div>
+<script is:inline>
+const thread=document.getElementById('disqus_thread')
+function loadComments(){
+ window.disqus_config=function(){
+   this.page.identifier=thread.dataset.id
+   this.page.url='https://dreamingcats.github.io'+thread.dataset.id
+   this.page.title=thread.dataset.title
+ }
+ const script=document.createElement('script')
+ script.src='https://canaryshare.disqus.com/embed.js'
+ script.onerror=()=>thread.textContent='Disqus 暂时无法连接，请稍后刷新重试。'
+ thread.textContent='正在加载评论…'
+ document.head.append(script)
+}
+if(location.hostname==='dreamingcats.github.io')loadComments()
+else thread.querySelector('button').onclick=loadComments
+</script></section>

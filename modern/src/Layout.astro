@@ -1,0 +1,61 @@
+---
+import './style.css'
+import {posts,tags} from './posts'
+import {PawPrint,Search,Moon,Sun,Tags,X,ArrowUp,House,Archive,UserRound,ExternalLink} from '@lucide/astro'
+const {title='',url=Astro.url.pathname}=Astro.props
+const nav = [['/','首页',House],['/archive/','归档',Archive],['/tags/','标签',Tags],['/about/','关于',UserRound]]
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>{title?title+' · Canary Blog':'Canary Blog'}</title>
+<link rel="canonical" href={'https://dreamingcats.github.io'+url}/>
+<link rel="icon" href="/img/favicon.ico"/>
+<script is:inline>document.documentElement.dataset.theme=localStorage.theme||'light'</script>
+</head>
+<body>
+<header class:list={{short:title}}>
+<nav class="wrap">
+<a href="/" class="brand"><PawPrint size={26} fill="currentColor"/>Canary Blog</a>
+<div class="links">{nav.map(([href,name,Icon])=><a href={href} class:list={{active:href===url||href==='/'&&url.startsWith('/page')}}><Icon size={17}/>{name}</a>)}</div>
+<div class="tools"><button id="search" aria-label="搜索"><Search size={21}/></button><button id="theme" aria-label="切换明暗模式"><Moon class="moon" size={20}/><Sun class="sun" size={20}/></button></div>
+</nav>
+{!title && <div class="hero wrap"><h1>Canary Blog</h1><p>互联网有历史</p></div>}
+</header>
+<div class="wrap grid">
+<aside>
+<section class="profile">
+<a href="/about/"><img width="114" height="114" src="/avatar.png" alt="DreamCat"/></a>
+<h2>DreamCat</h2><div class="dash"></div><p>如果觉得有用的话，点个 star 谢谢喵</p>
+<div class="stats"><a href="/archive/"><b>{posts.length}</b>文章</a><a href="/tags/"><b>{tags.length}</b>标签</a><a href="https://github.com/dreamingcats"><ExternalLink size={19}/>GitHub</a></div>
+</section>
+<section class="side"><h3><Tags size={19}/>热门标签</h3><div class="chips">{tags.slice(0,12).map(t=><a href={'/tags/#'+encodeURIComponent(t.name)}>{t.name} <small>{t.count}</small></a>)}</div></section>
+</aside>
+<main><slot/></main>
+</div>
+<footer>© 2017 – {new Date().getFullYear()} DreamCat　·　Canary Blog</footer>
+<button id="up" aria-label="回到顶部" hidden><ArrowUp/></button>
+<dialog><div class="input"><Search/><input type="search" placeholder="搜索标题、标签和正文…" aria-label="搜索文章"/><button aria-label="关闭"><X/></button></div><div id="results"></div></dialog>
+<script>
+const root=document.documentElement
+document.querySelector('#theme').onclick=()=>{localStorage.theme=root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'}
+const up=document.querySelector('#up')
+window.onscroll=()=>up.hidden=window.scrollY<500
+up.onclick=()=>scrollTo({top:0,behavior:'smooth'})
+const dialog=document.querySelector('dialog'),input=dialog.querySelector('input'),results=document.querySelector('#results')
+let data
+function filter(){
+ const q=input.value.trim().toLowerCase()
+ const matches=data.filter(p=>[p.title,p.tags,p.subtitle,p.plain].join(' ').toLowerCase().includes(q))
+ results.replaceChildren(...matches.map(p=>{const a=document.createElement('a');a.href=p.url;a.textContent=p.title;return a}))
+ if(!matches.length)results.textContent='没有找到相关文章'
+}
+document.querySelector('#search').onclick=async()=>{
+ dialog.showModal();input.focus()
+ try{data??=await fetch('/search.json').then(r=>r.json());filter()}catch{results.textContent='索引加载失败，请重试'}
+}
+input.oninput=()=>data&&filter()
+dialog.querySelector('button').onclick=()=>dialog.close()
+</script>
+</body></html>

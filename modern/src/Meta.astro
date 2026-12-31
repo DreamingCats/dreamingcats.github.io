@@ -1,0 +1,5 @@
+---
+import {CalendarDays,Clock3,Hash} from '@lucide/astro'
+const {post:p}=Astro.props
+---
+<div class="meta"><span><CalendarDays/>{p.date}</span><span><Clock3/>{p.minutes} 分钟</span>{p.tags.map(t=><a href={'/tags/#'+encodeURIComponent(t)}><Hash/>{t}</a>)}</div>

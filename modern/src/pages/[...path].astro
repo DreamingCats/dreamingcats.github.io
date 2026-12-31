@@ -1,0 +1,39 @@
+---
+import Layout from '../Layout.astro'
+import Meta from '../Meta.astro'
+import Comments from '../Comments.astro'
+import {posts,tags,years} from '../posts'
+import {ChevronRight,ChevronLeft} from '@lucide/astro'
+const pageUrl = n=>n===1?'/':'/page'+n+'/'
+export function getStaticPaths(){
+ return [
+ ...posts.map((post,i)=>({params:{path:decodeURIComponent(post.url.slice(1,-1))},props:{post,i}})),
+ ...Array.from({length:Math.ceil(posts.length/10)},(_,i)=>({params:{path:i?'page'+(i+1):undefined},props:{page:i+1}})),
+ ...['archive','tags','about'].map((path,i)=>({params:{path},props:{path,label:['归档','标签','关于'][i]}}))
+ ]
+}
+const {post:p,page,i,path,label}=Astro.props
+const groups=path==='archive'?years.map(name=>({name,items:posts.filter(p=>p.date.startsWith(name))})):tags.map(({name})=>({name,items:posts.filter(p=>p.tags.includes(name))}))
+---
+<Layout title={p?.title||label} url={p?.url}>
+{page && <>
+{posts.slice((page-1)*10,page*10).map(post=>
+<article class="card">
+<h2><a href={post.url}>{post.title}</a></h2>
+<Meta post={post}/>
+<p>{post.subtitle||post.excerpt}</p>
+<a class="more" aria-label={'阅读 '+post.title} href={post.url}><ChevronRight size={26}/></a>
+</article>)}
+<div class="pages">{Array.from({length:Math.ceil(posts.length/10)},(_,n)=><a class:list={{chosen:page===n+1}} href={pageUrl(n+1)}>{n+1}</a>)}</div>
+</>}
+{p && <>
+<article class="paper"><h1>{p.title}</h1><Meta post={p}/><div class="prose" set:html={p.html}/></article>
+<div class="adjacent">{posts[i+1]&&<a href={posts[i+1].url}><ChevronLeft/>{posts[i+1].title}</a>}{posts[i-1]&&<a href={posts[i-1].url}>{posts[i-1].title}<ChevronRight/></a>}</div>
+<Comments url={p.url} title={p.title}/>
+</>}
+{path==='about' && <><section class="paper"><h1>关于 DreamCat</h1><p>一只鼠鼠罢了</p><a href="https://github.com/dreamingcats">GitHub ↗</a></section><Comments url="/about/" title="About"/></>}
+{(path==='archive'||path==='tags')&&<section class="paper"><h1>{label}</h1>
+<div class="chips">{groups.map(g=><a href={'#'+encodeURIComponent(g.name)}>{g.name}　{g.items.length}</a>)}</div>
+{groups.map(g=><div class="group" id={g.name}><h2>{g.name}</h2>{g.items.map(post=><a href={post.url}><time>{post.date}</time>{post.title}</a>)}</div>)}
+</section>}
+</Layout>
