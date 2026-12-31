@@ -57,8 +57,11 @@ section,.card,.paper{padding:28px;margin-bottom:20px}
 .prose :is(h1,h2,h3){margin:1.4em 0 .5em;font-size:1.35em}
 .prose :is(img,video,iframe){max-width:100%}
 .prose img{height:auto;border-radius:8px}
-pre,code{background:var(--soft);padding:3px 6px;border-radius:6px;font-size:.92em}
-pre,table{display:block;max-width:100%;overflow:auto;padding:12px}
+.prose code,.prose pre{font-family:Consolas,"Cascadia Mono",monospace}
+.prose :not(pre)>code{background:var(--soft);color:var(--text);padding:2px 5px;border-radius:5px;font-size:.94em}
+.prose pre,table{display:block;max-width:100%;overflow:auto;padding:12px}
+.prose pre{background:#24292e;color:#e1e4e8;border-radius:10px;padding:16px 18px;font-size:.95em;line-height:1.65;tab-size:4}
+.prose pre>code{background:transparent;color:inherit;font:inherit;padding:0}
 td,th{padding:5px;border:1px solid var(--line)}
 blockquote{margin:0;border-left:4px solid var(--blue);padding-left:18px}
 .adjacent{justify-content:space-between;margin-bottom:20px}
